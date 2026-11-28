@@ -27,17 +27,13 @@ from exceptions import (
     InvalidLineRelationshipError,
     RootLineAlreadyExistsError,
 )
-from rpc.server import create_grpc_server
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
-    grpc_server = await create_grpc_server()
-
     try:
         yield
     finally:
-        await grpc_server.stop(grace=5)
         await engine.dispose()
 
 

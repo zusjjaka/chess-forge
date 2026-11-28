@@ -1,0 +1,311 @@
+
+.register-page {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.register {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 32px var(--page-padding) 40px;
+}
+
+.register__container {
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+.register-card {
+  padding: 28px 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+}
+
+.register-card__heading {
+  margin-bottom: 22px;
+  text-align: center;
+}
+
+.register-card__eyebrow {
+  display: inline-block;
+  margin-bottom: 8px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.register-card__heading h1 {
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.register-card__heading p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.register-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.register-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.register-form__field label {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.register-form__field input {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  outline: none;
+  background: var(--bg-secondary);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+.register-form__field input::placeholder {
+  color: var(--text-muted);
+}
+
+.register-form__field input:hover {
+  border-color: var(--border-hover);
+}
+
+.register-form__field input:focus {
+  border-color: var(--accent);
+}
+
+.register-form__field input[aria-invalid='true'] {
+  border-color: var(--accent);
+}
+
+.register-form__password {
+  position: relative;
+}
+
+.register-form__password input {
+  padding-right: 44px;
+}
+
+.register-form__password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+.register-form__password-toggle:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.register-form__password-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.register-form__password-toggle svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.register-form__hint {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.register-form__feedback {
+  margin: -4px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.register-form__feedback--error {
+  color: var(--accent-hover);
+}
+
+.register-form__agreements {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 0;
+}
+
+.register-form__agreement {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.register-form__agreement input {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  margin: 2px 0 0;
+  padding: 0;
+  border: 1px solid var(--border-hover);
+  border-radius: 3px;
+  background: var(--bg-secondary);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.register-form__agreement input:checked {
+  border-color: var(--accent);
+  background-color: var(--accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8 3 3 7-7' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 12px;
+}
+
+.register-form__agreement input:focus-visible {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 2px;
+}
+
+.register-form__agreement span {
+  flex: 1;
+  min-width: 0;
+}
+
+.register-form__agreement a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--border-hover);
+  text-underline-offset: 2px;
+  transition: color var(--transition-fast);
+}
+
+.register-form__agreement a:hover {
+  color: var(--accent-hover);
+}
+
+.register-form__submit {
+  width: 100%;
+  margin-top: 0;
+  padding: 12px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.register-form__submit:hover {
+  background: var(--accent-hover);
+}
+
+.register-form__submit:active {
+  border-color: var(--accent-active);
+  background: var(--accent-active);
+  transform: scale(0.99);
+}
+
+.register-form__submit:focus-visible {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 3px;
+}
+
+.register-card__login {
+  margin: 18px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-align: center;
+}
+
+.register-card__login a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--border-hover);
+  text-underline-offset: 3px;
+  transition:
+    color var(--transition-fast),
+    text-decoration-color var(--transition-fast);
+}
+
+.register-card__login a:hover {
+  color: var(--accent-hover);
+  text-decoration-color: var(--accent-hover);
+}
+
+@media (max-width: 560px) {
+  .register {
+    padding: 24px 16px 32px;
+  }
+
+  .register-card {
+    padding: 24px 20px;
+    border-radius: var(--radius-lg);
+  }
+
+  .register-card__heading {
+    margin-bottom: 20px;
+  }
+
+  .register-card__heading h1 {
+    font-size: 25px;
+  }
+}

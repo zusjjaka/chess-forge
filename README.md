@@ -62,7 +62,8 @@ ChessForge - это веб-приложение для создания, изу�
 
 - HTML
 - CSS
-- JavaScript
+- TypeScript
+- React
 
 ### Communication
 

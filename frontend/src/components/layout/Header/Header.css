@@ -1,0 +1,145 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  width: 100%;
+  background: rgb(14 14 14 / 88%);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(16px);
+}
+
+.header__container {
+  width: min(var(--container-width), calc(100% - var(--page-padding) * 2));
+  min-height: 76px;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+}
+
+.header__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.header__logo {
+  display: block;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.header__brand-name {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+
+.header__nav,
+.header__actions {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.header__nav--app {
+  margin-left: auto;
+}
+
+.header__link {
+  color: var(--text-secondary);
+  font-size: 14px;
+  text-decoration: none;
+  transition: color 160ms ease;
+}
+
+.header__link:hover,
+.header__link--active {
+  color: var(--text);
+}
+
+.header__button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  border: 1px solid var(--border-hover);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 14px;
+  text-decoration: none;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.header__button:hover {
+  background: var(--surface-hover);
+  border-color: var(--accent);
+}
+
+@media (max-width: 760px) {
+  .header__container {
+    min-height: 68px;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding-block: 14px;
+  }
+
+  .header__nav,
+  .header__actions {
+    gap: 16px;
+  }
+
+  .header__nav--app {
+    width: 100%;
+    order: 3;
+    overflow-x: auto;
+    margin-left: 0;
+    padding-bottom: 2px;
+  }
+}
+
+@media (max-width: 480px) {
+  .header__brand-name {
+    font-size: 16px;
+  }
+
+  .header__logo {
+    width: 28px;
+    height: 28px;
+  }
+
+  .header__container {
+    column-gap: 12px;
+  }
+
+  .header__nav,
+  .header__actions {
+    gap: 12px;
+  }
+
+  .header__link {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .header__button {
+    min-height: 36px;
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header__link,
+  .header__button {
+    transition: none;
+  }
+}

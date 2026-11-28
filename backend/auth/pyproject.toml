@@ -16,6 +16,7 @@ dependencies = [
     "psycopg[binary]>=3.3.4",
     "mypy>=2.3.1",
     "aio-pika>=10.0.1",
+    "tenacity>=9.2.1",
 ]
 
 [dependency-groups]

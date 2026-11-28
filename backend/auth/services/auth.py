@@ -284,3 +284,18 @@ class AuthService:
         await self.session.commit()
 
         return user
+
+    async def delete_account(self,
+                             user_id: uuid.UUID,
+                             password: str
+                             ) -> None:
+        user = await self.users.get_by_id(user_id)
+
+        if user is None:
+            raise InvalidAccessTokenError
+
+        if not verify_password(password, user.password_hash):
+            raise PasswordInvalidError
+
+        await self.users.delete(user)
+        await self.session.commit()

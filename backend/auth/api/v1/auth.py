@@ -18,6 +18,7 @@ from core.config import get_settings
 from exceptions import RefreshTokenInvalidError
 from models.user import User
 from schemas.auth import (
+    AccountDeleteRequest,
     EmailChangeConfirm,
     EmailChangeRequest,
     LoginRequest,
@@ -25,7 +26,6 @@ from schemas.auth import (
     PasswordResetConfirm,
     PasswordResetRequest,
     RegisterRequest,
-    RegisterResponse,
     TokenResponse,
     UserResponse,
     UserUpdateRequest,
@@ -53,21 +53,39 @@ async def health() -> dict[str, str]:
 
 @router.post(
     '/register',
-    response_model=RegisterResponse,
+    response_model=TokenResponse,
     status_code=status.HTTP_201_CREATED,
 )
-async def register(data: RegisterRequest,
-                   service: AuthService = Depends(get_auth_service)
-                   ) -> RegisterResponse:
-    user = await service.register(
+async def register(
+    data: RegisterRequest,
+    request: Request,
+    response: Response,
+    service: AuthService = Depends(get_auth_service),
+) -> TokenResponse:
+    await service.register(
         email=data.email,
         password=data.password,
     )
 
-    return RegisterResponse(
-        id=user.id,
-        email=user.email,
-        status='pending_verification',
+    access_token, refresh_token = await service.login(
+        email=data.email,
+        password=data.password,
+        ip_addr=request.client.host if request.client else None,
+        user_agent=request.headers.get('user-agent'),
+    )
+
+    response.set_cookie(
+        key=settings.refresh_token_cookie.name,
+        value=refresh_token,
+        httponly=settings.refresh_token_cookie.httponly,
+        secure=settings.refresh_token_cookie.secure,
+        samesite=settings.refresh_token_cookie.samesite,
+        path=settings.refresh_token_cookie.path,
+    )
+
+    return TokenResponse(
+        access_token=access_token,
+        expires_in=int(settings.access_token_lifetime.total_seconds()),
     )
 
 
@@ -188,6 +206,21 @@ async def update_me(data: UserUpdateRequest,
         data=data.model_dump(exclude_unset=True)
     )
     return UserUpdateResponse.model_validate(user)
+
+
+@router.delete(
+    '/me',
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_me(
+    data: AccountDeleteRequest,
+    current_user: User = Depends(get_current_user),
+    service: AuthService = Depends(get_auth_service),
+) -> None:
+    await service.delete_account(
+        user_id=current_user.id,
+        password=data.password,
+    )
 
 
 @router.post(

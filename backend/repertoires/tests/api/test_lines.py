@@ -1,3 +1,4 @@
+
 import uuid
 from unittest.mock import AsyncMock
 
@@ -23,8 +24,8 @@ def user_id() -> uuid.UUID:
 
 @pytest.fixture
 def repertoire(
-        user_id: uuid.UUID,
-        ) -> Repertoire:
+    user_id: uuid.UUID,
+) -> Repertoire:
     return Repertoire(
         id=uuid.uuid4(),
         user_id=user_id,
@@ -37,8 +38,8 @@ def repertoire(
 
 @pytest.fixture
 def root(
-        repertoire: Repertoire,
-        ) -> Line:
+    repertoire: Repertoire,
+) -> Line:
     return Line(
         id=uuid.uuid4(),
         repertoire_id=repertoire.id,
@@ -52,10 +53,10 @@ def root(
 
 @pytest.mark.asyncio
 async def test_get_lines(
-        user_id: uuid.UUID,
-        repertoire: Repertoire,
-        root: Line,
-        ) -> None:
+    user_id: uuid.UUID,
+    repertoire: Repertoire,
+    root: Line,
+) -> None:
     service = AsyncMock()
 
     service.get_tree_response.return_value = {
@@ -102,10 +103,10 @@ async def test_get_lines(
 
 @pytest.mark.asyncio
 async def test_get_line(
-        user_id: uuid.UUID,
-        repertoire: Repertoire,
-        root: Line,
-        ) -> None:
+    user_id: uuid.UUID,
+    repertoire: Repertoire,
+    root: Line,
+) -> None:
     service = AsyncMock()
 
     service.get_line_response.return_value = {
@@ -152,10 +153,10 @@ async def test_get_line(
 
 @pytest.mark.asyncio
 async def test_create_line(
-        user_id: uuid.UUID,
-        repertoire: Repertoire,
-        root: Line,
-        ) -> None:
+    user_id: uuid.UUID,
+    repertoire: Repertoire,
+    root: Line,
+) -> None:
     service = AsyncMock()
 
     child = Line(
@@ -214,10 +215,10 @@ async def test_create_line(
 
 @pytest.mark.asyncio
 async def test_create_line_rejects_empty_moves(
-        user_id: uuid.UUID,
-        repertoire: Repertoire,
-        root: Line,
-        ) -> None:
+    user_id: uuid.UUID,
+    repertoire: Repertoire,
+    root: Line,
+) -> None:
     app.dependency_overrides[
         get_current_user_id
     ] = lambda: user_id
@@ -241,10 +242,10 @@ async def test_create_line_rejects_empty_moves(
 
 @pytest.mark.asyncio
 async def test_update_line(
-        user_id: uuid.UUID,
-        repertoire: Repertoire,
-        root: Line,
-        ) -> None:
+    user_id: uuid.UUID,
+    repertoire: Repertoire,
+    root: Line,
+) -> None:
     service = AsyncMock()
     service.update.return_value = root
 
@@ -284,10 +285,10 @@ async def test_update_line(
 
 @pytest.mark.asyncio
 async def test_delete_line(
-        user_id: uuid.UUID,
-        repertoire: Repertoire,
-        root: Line,
-        ) -> None:
+    user_id: uuid.UUID,
+    repertoire: Repertoire,
+    root: Line,
+) -> None:
     service = AsyncMock()
 
     child_id = uuid.uuid4()
@@ -322,14 +323,13 @@ async def test_delete_line(
 
 @pytest.mark.asyncio
 async def test_patch_lines(
-        user_id: uuid.UUID,
-        repertoire: Repertoire,
-        root: Line,
-        ) -> None:
+    user_id: uuid.UUID,
+    repertoire: Repertoire,
+    root: Line,
+) -> None:
     service = AsyncMock()
     service.patch_lines.return_value = 5
 
-    child_id = uuid.uuid4()
     updated_line_id = uuid.uuid4()
     deleted_line_id = uuid.uuid4()
 
@@ -352,7 +352,7 @@ async def test_patch_lines(
                     'revision': 4,
                     'create': [
                         {
-                            'line_id': str(child_id),
+                            'client_key': 'main-line',
                             'parent_id': str(root.id),
                             'tag': 'Main line',
                             'moves': [
@@ -391,8 +391,9 @@ async def test_patch_lines(
         assert args[2].revision == 4
 
         assert len(args[2].create) == 1
-        assert args[2].create[0].line_id == child_id
+        assert args[2].create[0].client_key == 'main-line'
         assert args[2].create[0].parent_id == root.id
+        assert args[2].create[0].parent_client_key is None
         assert args[2].create[0].tag == 'Main line'
         assert args[2].create[0].moves == [
             'e7e5',
@@ -414,9 +415,9 @@ async def test_patch_lines(
 
 @pytest.mark.asyncio
 async def test_patch_lines_rejects_empty_operations(
-        user_id: uuid.UUID,
-        repertoire: Repertoire,
-        ) -> None:
+    user_id: uuid.UUID,
+    repertoire: Repertoire,
+) -> None:
     app.dependency_overrides[
         get_current_user_id
     ] = lambda: user_id
@@ -443,9 +444,9 @@ async def test_patch_lines_rejects_empty_operations(
 
 @pytest.mark.asyncio
 async def test_patch_lines_rejects_invalid_revision(
-        user_id: uuid.UUID,
-        repertoire: Repertoire,
-        ) -> None:
+    user_id: uuid.UUID,
+    repertoire: Repertoire,
+) -> None:
     app.dependency_overrides[
         get_current_user_id
     ] = lambda: user_id

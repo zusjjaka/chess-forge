@@ -3,6 +3,7 @@ from math import ceil
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.constants import PAGE_SIZE
 from exceptions import RepertoireNotFoundError
 from models.repertoire import Repertoire
 from repositories.repertoire import RepertoireRepository
@@ -10,8 +11,6 @@ from schemas.repertoire import (
     RepertoireCreate,
     RepertoireUpdate,
 )
-
-PAGE_SIZE = 20
 
 
 class RepertoireService:

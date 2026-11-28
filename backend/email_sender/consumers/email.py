@@ -2,6 +2,13 @@ import asyncio
 
 import aio_pika
 from aio_pika.abc import AbstractIncomingMessage
+from aiormq.exceptions import AMQPConnectionError
+from tenacity import (
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 from core.config import get_settings
 from schemas.email import EmailMessage
@@ -42,8 +49,20 @@ async def handle_message(message: AbstractIncomingMessage) -> None:
         EmailSender().send(to=payload.to, subject=subject, body=body)
 
 
+@retry(
+    retry=retry_if_exception_type(
+        (AMQPConnectionError, OSError),
+    ),
+    wait=wait_exponential(multiplier=1, min=1, max=10),
+    stop=stop_after_attempt(10),
+    reraise=True,
+)
+async def connect_rabbitmq() -> aio_pika.RobustConnection:
+    return await aio_pika.connect_robust(settings.rabbitmq.url)
+
+
 async def consume() -> None:
-    connection = await aio_pika.connect_robust(settings.rabbitmq.url)
+    connection = await connect_rabbitmq()
 
     channel = await connection.channel()
 

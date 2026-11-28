@@ -170,3 +170,6 @@ class EmailChangeConfirm(BaseModel):
         max_length=6,
         pattern=r'^\d{6}$',
     )
+
+class AccountDeleteRequest(BaseModel):
+    password: str = Field(min_length=8, max_length=128)

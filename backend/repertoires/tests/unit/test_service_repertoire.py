@@ -1,3 +1,4 @@
+
 import uuid
 from unittest.mock import AsyncMock, MagicMock
 
@@ -37,8 +38,8 @@ def session() -> MagicMock:
 
 @pytest.fixture
 def service(
-        session: MagicMock,
-        ) -> RepertoireService:
+    session: MagicMock,
+) -> RepertoireService:
     service = RepertoireService(session)
 
     service.repertoire_repository.create = AsyncMock(
@@ -55,8 +56,8 @@ def service(
 
 @pytest.mark.asyncio
 async def test_create_creates_repertoire_with_initial_revision(
-        service: RepertoireService,
-        ) -> None:
+    service: RepertoireService,
+) -> None:
     user_id = uuid.uuid4()
 
     data = RepertoireCreate(
@@ -89,8 +90,8 @@ async def test_create_creates_repertoire_with_initial_revision(
 
 @pytest.mark.asyncio
 async def test_create_uses_default_description(
-        service: RepertoireService,
-        ) -> None:
+    service: RepertoireService,
+) -> None:
     data = RepertoireCreate(
         name='Sicilian Defense',
         side=RepertoireSide.BLACK,
@@ -106,8 +107,8 @@ async def test_create_uses_default_description(
 
 @pytest.mark.asyncio
 async def test_get_returns_users_repertoire(
-        service: RepertoireService,
-        ) -> None:
+    service: RepertoireService,
+) -> None:
     repertoire = Repertoire(
         id=uuid.uuid4(),
         user_id=uuid.uuid4(),
@@ -136,8 +137,8 @@ async def test_get_returns_users_repertoire(
 
 @pytest.mark.asyncio
 async def test_get_does_not_change_revision(
-        service: RepertoireService,
-        ) -> None:
+    service: RepertoireService,
+) -> None:
     repertoire = Repertoire(
         id=uuid.uuid4(),
         user_id=uuid.uuid4(),
@@ -161,8 +162,8 @@ async def test_get_does_not_change_revision(
 
 @pytest.mark.asyncio
 async def test_get_raises_when_repertoire_does_not_exist(
-        service: RepertoireService,
-        ) -> None:
+    service: RepertoireService,
+) -> None:
     repertoire_id = uuid.uuid4()
     user_id = uuid.uuid4()
 
@@ -179,8 +180,8 @@ async def test_get_raises_when_repertoire_does_not_exist(
 
 @pytest.mark.asyncio
 async def test_list_returns_items_and_pagination(
-        service: RepertoireService,
-        ) -> None:
+    service: RepertoireService,
+) -> None:
     user_id = uuid.uuid4()
 
     items = [
@@ -214,7 +215,7 @@ async def test_list_returns_items_and_pagination(
     assert result == (
         items,
         2,
-        3,
+        7,
     )
 
     service.repertoire_repository.get_page_for_user.assert_awaited_once_with(
@@ -226,8 +227,8 @@ async def test_list_returns_items_and_pagination(
 
 @pytest.mark.asyncio
 async def test_list_calculates_single_page_for_empty_result(
-        service: RepertoireService,
-        ) -> None:
+    service: RepertoireService,
+) -> None:
     user_id = uuid.uuid4()
 
     service.repertoire_repository.get_page_for_user = AsyncMock(
@@ -248,8 +249,8 @@ async def test_list_calculates_single_page_for_empty_result(
 
 @pytest.mark.asyncio
 async def test_list_calculates_pages_with_remainder(
-        service: RepertoireService,
-        ) -> None:
+    service: RepertoireService,
+) -> None:
     user_id = uuid.uuid4()
 
     service.repertoire_repository.get_page_for_user = AsyncMock(
@@ -264,14 +265,14 @@ async def test_list_calculates_pages_with_remainder(
     assert result == (
         [],
         2,
-        2,
+        4,
     )
 
 
 @pytest.mark.asyncio
 async def test_update_changes_name_without_changing_revision(
-        service: RepertoireService,
-        ) -> None:
+    service: RepertoireService,
+) -> None:
     repertoire = Repertoire(
         id=uuid.uuid4(),
         user_id=uuid.uuid4(),
@@ -299,8 +300,8 @@ async def test_update_changes_name_without_changing_revision(
 
 @pytest.mark.asyncio
 async def test_update_changes_description_without_changing_revision(
-        service: RepertoireService,
-        ) -> None:
+    service: RepertoireService,
+) -> None:
     repertoire = Repertoire(
         id=uuid.uuid4(),
         user_id=uuid.uuid4(),
@@ -328,8 +329,8 @@ async def test_update_changes_description_without_changing_revision(
 
 @pytest.mark.asyncio
 async def test_update_changes_all_provided_fields_without_changing_revision(
-        service: RepertoireService,
-        ) -> None:
+    service: RepertoireService,
+) -> None:
     repertoire = Repertoire(
         id=uuid.uuid4(),
         user_id=uuid.uuid4(),
@@ -359,8 +360,8 @@ async def test_update_changes_all_provided_fields_without_changing_revision(
 
 @pytest.mark.asyncio
 async def test_update_does_not_change_unset_fields(
-        service: RepertoireService,
-        ) -> None:
+    service: RepertoireService,
+) -> None:
     repertoire = Repertoire(
         id=uuid.uuid4(),
         user_id=uuid.uuid4(),
@@ -387,8 +388,8 @@ async def test_update_does_not_change_unset_fields(
 
 @pytest.mark.asyncio
 async def test_update_allows_explicit_null_description(
-        service: RepertoireService,
-        ) -> None:
+    service: RepertoireService,
+) -> None:
     repertoire = Repertoire(
         id=uuid.uuid4(),
         user_id=uuid.uuid4(),
@@ -416,8 +417,8 @@ async def test_update_allows_explicit_null_description(
 
 @pytest.mark.asyncio
 async def test_update_raises_when_repertoire_does_not_exist(
-        service: RepertoireService,
-        ) -> None:
+    service: RepertoireService,
+) -> None:
     repertoire_id = uuid.uuid4()
     user_id = uuid.uuid4()
 
@@ -437,9 +438,9 @@ async def test_update_raises_when_repertoire_does_not_exist(
 
 @pytest.mark.asyncio
 async def test_update_refreshes_repertoire(
-        service: RepertoireService,
-        session: MagicMock,
-        ) -> None:
+    service: RepertoireService,
+    session: MagicMock,
+) -> None:
     repertoire = Repertoire(
         id=uuid.uuid4(),
         user_id=uuid.uuid4(),
@@ -464,8 +465,8 @@ async def test_update_refreshes_repertoire(
 
 @pytest.mark.asyncio
 async def test_delete_deletes_existing_repertoire_without_changing_revision(
-        service: RepertoireService,
-        ) -> None:
+    service: RepertoireService,
+) -> None:
     repertoire = Repertoire(
         id=uuid.uuid4(),
         user_id=uuid.uuid4(),
@@ -497,8 +498,8 @@ async def test_delete_deletes_existing_repertoire_without_changing_revision(
 
 @pytest.mark.asyncio
 async def test_delete_raises_when_repertoire_does_not_exist(
-        service: RepertoireService,
-        ) -> None:
+    service: RepertoireService,
+) -> None:
     repertoire_id = uuid.uuid4()
     user_id = uuid.uuid4()
 

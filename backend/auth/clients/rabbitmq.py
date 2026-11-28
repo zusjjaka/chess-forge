@@ -4,6 +4,13 @@ from aio_pika import (
     DeliveryMode,
 )
 from aio_pika.abc import AbstractChannel
+from aiormq.exceptions import AMQPConnectionError
+from tenacity import (
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 
 class RabbitmqClient:
@@ -12,6 +19,18 @@ class RabbitmqClient:
         self._connection: Connection | None = None
         self._channel: AbstractChannel | None = None
 
+    @retry(
+        retry=retry_if_exception_type(
+            (AMQPConnectionError, OSError),
+        ),
+        wait=wait_exponential(
+            multiplier=1,
+            min=1,
+            max=10,
+        ),
+        stop=stop_after_attempt(10),
+        reraise=True,
+    )
     async def connect(self) -> None:
         self._connection = await aio_pika.connect_robust(self._url)
         self._channel = await self._connection.channel()

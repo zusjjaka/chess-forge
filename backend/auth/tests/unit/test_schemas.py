@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from models.user import Gender
 from schemas.auth import (
+    AccountDeleteRequest,
     EmailApprovalRequest,
     EmailChangeConfirm,
     EmailChangeRequest,
@@ -438,6 +439,27 @@ class TestUserUpdateResponse:
         assert data.birth_date == UserModel.birth_date
         assert data.bio == UserModel.bio
         assert data.telegram_alias == UserModel.telegram_alias
+
+
+class TestAccountDeleteRequest:
+    def test_valid_password(self) -> None:
+        data = AccountDeleteRequest(
+            password='TestPassword123',
+        )
+
+        assert data.password == 'TestPassword123'
+
+    def test_password_too_short(self) -> None:
+        with pytest.raises(ValidationError):
+            AccountDeleteRequest(
+                password='short',
+            )
+
+    def test_password_too_long(self) -> None:
+        with pytest.raises(ValidationError):
+            AccountDeleteRequest(
+                password='a' * 129,
+            )
 
 
 class TestEmailApprovalRequest:

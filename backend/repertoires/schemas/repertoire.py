@@ -42,7 +42,6 @@ class RepertoireResponse(BaseModel):
     )
 
     id: uuid.UUID
-    user_id: uuid.UUID
     name: str
     description: str
     side: RepertoireSide

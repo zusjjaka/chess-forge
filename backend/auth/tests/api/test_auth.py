@@ -1,9 +1,10 @@
+
 from collections.abc import AsyncGenerator
 from datetime import (
     UTC,
+    date,
     datetime,
     timedelta,
-    date,
 )
 from unittest.mock import AsyncMock
 
@@ -14,7 +15,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.dependencies import (
-    get_current_user,
     get_db_session,
     get_email_publisher,
 )
@@ -22,8 +22,8 @@ from core.config import get_settings
 from main import app
 from models.refresh_token import RefreshToken
 from models.user import (
-    User,
     Gender,
+    User,
 )
 from models.verification_code import (
     EmailVerificationCode,
@@ -32,7 +32,6 @@ from models.verification_code import (
 
 
 settings = get_settings()
-
 settings.refresh_token_cookie.secure = False
 
 
@@ -63,13 +62,14 @@ async def client(
         get_email_publisher
     ] = override_get_email_publisher
 
-    async with AsyncClient(
-        transport=ASGITransport(app=app),
-        base_url='http://test',
-    ) as client:
-        yield client
-
-    app.dependency_overrides.clear()
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=app),
+            base_url='http://test',
+        ) as client:
+            yield client
+    finally:
+        app.dependency_overrides.clear()
 
 
 async def register_user(
@@ -141,13 +141,20 @@ async def test_register(
 
     data = response.json()
 
-    assert data['id']
-    assert data['email'] == 'user@example.com'
-    assert data['status'] == 'pending_verification'
+    assert data['access_token']
+    assert data['token_type'] == 'bearer'
+    assert data['expires_in'] > 0
+
+    cookie_name = settings.refresh_token_cookie.name
+
+    assert cookie_name in response.cookies
+    assert cookie_name in client.cookies
 
     email_publisher.publish_email_verification.assert_awaited_once()
 
     call = email_publisher.publish_email_verification.await_args
+
+    assert call is not None
 
     assert call.kwargs['email'] == 'user@example.com'
     assert call.kwargs['code']
@@ -303,7 +310,7 @@ async def test_login_rejects_unknown_user(
     )
 
     assert response.status_code == 401
-    assert response.json()['detail'] == 'Invalid credentials'
+    assert response.json()['detail'] == 'Неверный email или пароль'
 
 
 @pytest.mark.asyncio
@@ -321,7 +328,7 @@ async def test_login_rejects_invalid_password(
     )
 
     assert response.status_code == 401
-    assert response.json()['detail'] == 'Invalid credentials'
+    assert response.json()['detail'] == 'Неверный email или пароль'
 
 
 @pytest.mark.asyncio
@@ -349,7 +356,6 @@ async def test_refresh(
     client: AsyncClient,
 ) -> None:
     await register_user(client)
-    await login_user(client)
 
     cookie_name = settings.refresh_token_cookie.name
 
@@ -383,7 +389,7 @@ async def test_refresh_rejects_missing_token(
     )
 
     assert response.status_code == 401
-    assert response.json()['detail'] == 'Invalid refresh token'
+    assert response.json()['detail'] == 'Недействительный токен обновления'
 
 
 @pytest.mark.asyncio
@@ -402,7 +408,7 @@ async def test_refresh_rejects_invalid_token(
     )
 
     assert response.status_code == 401
-    assert response.json()['detail'] == 'Invalid refresh token'
+    assert response.json()['detail'] == 'Недействительный токен обновления'
 
 
 @pytest.mark.asyncio
@@ -410,11 +416,8 @@ async def test_refresh_rejects_expired_token(
     client: AsyncClient,
     session: AsyncSession,
 ) -> None:
+    # Регистрация уже создаёт refresh-токен и устанавливает cookie.
     await register_user(client)
-    await login_user(client)
-
-    cookie_name = settings.refresh_token_cookie.name
-    refresh_token = client.cookies[cookie_name]
 
     result = await session.execute(
         select(RefreshToken),
@@ -425,17 +428,12 @@ async def test_refresh_rejects_expired_token(
 
     await session.commit()
 
-    client.cookies.set(
-        cookie_name,
-        refresh_token,
-    )
-
     response = await client.post(
         '/api/v1/auth/tokens/refresh',
     )
 
     assert response.status_code == 401
-    assert response.json()['detail'] == 'Refresh token expired'
+    assert response.json()['detail'] == 'Срок действия токена обновления истёк'
 
     await session.refresh(stored_token)
 
@@ -449,7 +447,6 @@ async def test_refresh_detects_token_reuse(
     session: AsyncSession,
 ) -> None:
     await register_user(client)
-    await login_user(client)
 
     cookie_name = settings.refresh_token_cookie.name
     old_refresh_token = client.cookies[cookie_name]
@@ -470,7 +467,9 @@ async def test_refresh_detects_token_reuse(
     )
 
     assert reuse_response.status_code == 401
-    assert reuse_response.json()['detail'] == 'Refresh token reuse detected'
+    assert reuse_response.json()['detail'] == (
+        'Обнаружена повторная попытка использования токена обновления'
+    )
 
     result = await session.execute(
         select(RefreshToken),
@@ -487,7 +486,6 @@ async def test_refresh_rotates_token_in_database(
     session: AsyncSession,
 ) -> None:
     await register_user(client)
-    await login_user(client)
 
     result = await session.execute(
         select(RefreshToken),
@@ -606,7 +604,9 @@ async def test_logout_invalidates_refresh_token(
     )
 
     assert refresh_response.status_code == 401
-    assert refresh_response.json()['detail'] == 'Refresh token reuse detected'
+    assert refresh_response.json()['detail'] == (
+        'Обнаружена повторная попытка использования токена обновления'
+    )
 
 
 # ============================================================================
@@ -662,7 +662,6 @@ async def test_logout_all_revokes_all_user_tokens(
 
     first_login = await login_user(client)
 
-    cookie_name = settings.refresh_token_cookie.name
     client.cookies.clear()
 
     second_login = await login_user(client)
@@ -688,13 +687,11 @@ async def test_logout_all_revokes_all_user_tokens(
     )
     tokens = result.scalars().all()
 
-    assert len(tokens) == 2
+    # Регистрация создаёт первый токен, каждый login — ещё один.
+    assert len(tokens) == 3
     assert all(token.is_active is False for token in tokens)
 
-    client.cookies.set(
-        cookie_name,
-        client.cookies[cookie_name],
-    )
+    cookie_name = settings.refresh_token_cookie.name
 
     refresh_response = await client.post(
         '/api/v1/auth/tokens/refresh',
@@ -728,7 +725,7 @@ async def test_logout_all_rejects_invalid_access_token(
     )
 
     assert response.status_code == 401
-    assert response.json()['detail'] == 'Invalid access token'
+    assert response.json()['detail'] == 'Недействительный токен доступа'
 
 
 @pytest.mark.asyncio
@@ -749,7 +746,7 @@ async def test_logout_all_rejects_unverified_user(
     )
 
     assert response.status_code == 403
-    assert response.json()['detail'] == 'Email is not verified'
+    assert response.json()['detail'] == 'Электронная почта не подтверждена'
 
 
 # ============================================================================
@@ -1048,7 +1045,7 @@ async def test_update_me_rejects_unverified_user(
     )
 
     assert response.status_code == 403
-    assert response.json()['detail'] == 'Email is not verified'
+    assert response.json()['detail'] == 'Электронная почта не подтверждена'
 
 
 @pytest.mark.asyncio
@@ -1074,13 +1071,12 @@ async def test_me_rejects_invalid_access_token(
     )
 
     assert response.status_code == 401
-    assert response.json()['detail'] == 'Invalid access token'
+    assert response.json()['detail'] == 'Недействительный токен доступа'
 
 
 @pytest.mark.asyncio
 async def test_me_rejects_unverified_user(
     client: AsyncClient,
-    session: AsyncSession,
 ) -> None:
     await register_user(client)
 
@@ -1096,7 +1092,129 @@ async def test_me_rejects_unverified_user(
     )
 
     assert response.status_code == 403
-    assert response.json()['detail'] == 'Email is not verified'
+    assert response.json()['detail'] == 'Электронная почта не подтверждена'
+
+
+# ============================================================================
+# DELETE /api/v1/auth/me
+# ============================================================================
+
+
+@pytest.mark.asyncio
+async def test_delete_me(
+    client: AsyncClient,
+    session: AsyncSession,
+) -> None:
+    await register_user(client)
+
+    user = await get_user(session)
+
+    user.is_email_verified = True
+
+    await session.commit()
+
+    login_data = await login_user(client)
+
+    response = await client.request(
+        'DELETE',
+        '/api/v1/auth/me',
+        headers={
+            'Authorization': (
+                f"Bearer {login_data['access_token']}"
+            ),
+        },
+        json={
+            'password': 'password123',
+        },
+    )
+
+    assert response.status_code == 204
+    assert response.content == b''
+
+    deleted_user = await session.get(User, user.id)
+
+    assert deleted_user is None
+
+
+@pytest.mark.asyncio
+async def test_delete_me_rejects_invalid_password(
+    client: AsyncClient,
+    session: AsyncSession,
+) -> None:
+    await register_user(client)
+
+    user = await get_user(session)
+
+    user.is_email_verified = True
+
+    await session.commit()
+
+    login_data = await login_user(client)
+
+    response = await client.request(
+        'DELETE',
+        '/api/v1/auth/me',
+        headers={
+            'Authorization': (
+                f"Bearer {login_data['access_token']}"
+            ),
+        },
+        json={
+            'password': 'WrongPassword123',
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()['detail'] == 'Неверный текущий пароль'
+
+    # Пользователь должен остаться в БД.
+    result = await session.get(User, user.id)
+
+    assert result is not None
+
+
+@pytest.mark.asyncio
+async def test_delete_me_rejects_missing_access_token(
+    client: AsyncClient,
+) -> None:
+    response = await client.request(
+        'DELETE',
+        '/api/v1/auth/me',
+        json={
+            'password': 'TestPassword123',
+        },
+    )
+
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_delete_me_rejects_invalid_password_data(
+    client: AsyncClient,
+    session: AsyncSession,
+) -> None:
+    await register_user(client)
+
+    user = await get_user(session)
+    user.is_email_verified = True
+    await session.commit()
+
+    login_data = await login_user(client)
+
+    response = await client.request(
+        'DELETE',
+        '/api/v1/auth/me',
+        headers={
+            'Authorization': (
+                f"Bearer {login_data['access_token']}"
+            ),
+        },
+        json={
+            'password': 'short',
+        },
+    )
+
+    assert response.status_code == 422
 
 
 # ============================================================================
@@ -1115,6 +1233,8 @@ async def test_email_approval(
     email_publisher.publish_email_verification.assert_awaited_once()
 
     call = email_publisher.publish_email_verification.await_args
+
+    assert call is not None
 
     verification_code = call.kwargs['code']
 
@@ -1171,7 +1291,7 @@ async def test_email_approval_rejects_invalid_code(
 
     assert response.status_code == 400
     assert response.json()['detail'] == (
-        'Invalid or expired verification code'
+        'Неверный или просроченный код подтверждения'
     )
 
 
@@ -1184,6 +1304,7 @@ async def test_email_approval_rejects_expired_code(
     await register_user(client)
 
     call = email_publisher.publish_email_verification.await_args
+    assert call is not None
     verification_code = call.kwargs['code']
 
     result = await session.execute(
@@ -1210,7 +1331,7 @@ async def test_email_approval_rejects_expired_code(
 
     assert response.status_code == 400
     assert response.json()['detail'] == (
-        'Invalid or expired verification code'
+        'Неверный или просроченный код подтверждения'
     )
 
     user = await get_user(session)
@@ -1226,6 +1347,7 @@ async def test_email_approval_rejects_reused_code(
     await register_user(client)
 
     call = email_publisher.publish_email_verification.await_args
+    assert call is not None
     verification_code = call.kwargs['code']
 
     login_data = await login_user(client)
@@ -1256,7 +1378,7 @@ async def test_email_approval_rejects_reused_code(
 
     assert second_response.status_code == 400
     assert second_response.json()['detail'] == (
-        'Invalid or expired verification code'
+        'Неверный или просроченный код подтверждения'
     )
 
 
@@ -1335,7 +1457,7 @@ async def test_email_approval_rejects_invalid_access_token(
     )
 
     assert response.status_code == 401
-    assert response.json()['detail'] == 'Invalid access token'
+    assert response.json()['detail'] == 'Недействительный токен доступа'
 
 
 # ============================================================================
@@ -1363,6 +1485,7 @@ async def test_request_password_reset(
 
     call = email_publisher.publish_password_reset.await_args
 
+    assert call is not None
     assert call.kwargs['email'] == 'user@example.com'
     assert call.kwargs['code']
     assert len(call.kwargs['code']) == 6
@@ -1407,7 +1530,6 @@ async def test_confirm_password_reset(
     email_publisher: FakeEmailPublisher,
 ) -> None:
     await register_user(client)
-    await login_user(client)
 
     cookie_name = settings.refresh_token_cookie.name
     old_refresh_token = client.cookies[cookie_name]
@@ -1420,6 +1542,7 @@ async def test_confirm_password_reset(
     )
 
     call = email_publisher.publish_password_reset.await_args
+    assert call is not None
     reset_code = call.kwargs['code']
 
     response = await client.post(
@@ -1436,8 +1559,6 @@ async def test_confirm_password_reset(
     assert response.content == b''
 
     user = await get_user(session)
-
-    assert user.password_hash != 'password123'
 
     result = await session.execute(
         select(PasswordResetCode).where(
@@ -1459,7 +1580,7 @@ async def test_confirm_password_reset(
 
     assert refresh_response.status_code == 401
     assert refresh_response.json()['detail'] == (
-        'Refresh token reuse detected'
+        'Обнаружена повторная попытка использования токена обновления'
     )
 
     login_response = await client.post(
@@ -1499,7 +1620,7 @@ async def test_confirm_password_reset_rejects_invalid_code(
 
     assert response.status_code == 400
     assert response.json()['detail'] == (
-        'Invalid or expired verification code'
+        'Неверный или просроченный код подтверждения'
     )
 
 
@@ -1535,6 +1656,11 @@ async def test_confirm_password_reset_rejects_password_mismatch(
     )
 
     assert response.status_code == 422
+
+
+# ============================================================================
+# POST /api/v1/auth/password/change
+# ============================================================================
 
 
 @pytest.mark.asyncio
@@ -1644,7 +1770,7 @@ async def test_change_password_with_invalid_current_password(
     )
 
     assert response.status_code == 400
-    assert response.json()['detail'] == 'Current password is invalid'
+    assert response.json()['detail'] == 'Неверный текущий пароль'
 
 
 @pytest.mark.asyncio
