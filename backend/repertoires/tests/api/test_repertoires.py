@@ -1,3 +1,4 @@
+
 import uuid
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock
@@ -23,8 +24,8 @@ def user_id() -> uuid.UUID:
 
 @pytest.fixture
 def repertoire(
-        user_id: uuid.UUID,
-        ) -> Repertoire:
+    user_id: uuid.UUID,
+) -> Repertoire:
     now = datetime.now(timezone.utc)
 
     return Repertoire(
@@ -41,9 +42,9 @@ def repertoire(
 
 @pytest.mark.asyncio
 async def test_list_repertoires(
-        user_id: uuid.UUID,
-        repertoire: Repertoire,
-        ) -> None:
+    user_id: uuid.UUID,
+    repertoire: Repertoire,
+) -> None:
     service = AsyncMock()
 
     service.list.return_value = (
@@ -89,8 +90,8 @@ async def test_list_repertoires(
 
 @pytest.mark.asyncio
 async def test_list_repertoires_accepts_page(
-        user_id: uuid.UUID,
-        ) -> None:
+    user_id: uuid.UUID,
+) -> None:
     service = AsyncMock()
 
     service.list.return_value = (
@@ -128,8 +129,8 @@ async def test_list_repertoires_accepts_page(
 
 @pytest.mark.asyncio
 async def test_list_repertoires_rejects_invalid_page(
-        user_id: uuid.UUID,
-        ) -> None:
+    user_id: uuid.UUID,
+) -> None:
     app.dependency_overrides[
         get_current_user_id
     ] = lambda: user_id
@@ -150,9 +151,9 @@ async def test_list_repertoires_rejects_invalid_page(
 
 @pytest.mark.asyncio
 async def test_create_repertoire(
-        user_id: uuid.UUID,
-        repertoire: Repertoire,
-        ) -> None:
+    user_id: uuid.UUID,
+    repertoire: Repertoire,
+) -> None:
     service = AsyncMock()
     service.create.return_value = repertoire
 
@@ -200,8 +201,8 @@ async def test_create_repertoire(
 
 @pytest.mark.asyncio
 async def test_create_repertoire_rejects_invalid_body(
-        user_id: uuid.UUID,
-        ) -> None:
+    user_id: uuid.UUID,
+) -> None:
     app.dependency_overrides[
         get_current_user_id
     ] = lambda: user_id
@@ -226,9 +227,9 @@ async def test_create_repertoire_rejects_invalid_body(
 
 @pytest.mark.asyncio
 async def test_get_repertoire(
-        user_id: uuid.UUID,
-        repertoire: Repertoire,
-        ) -> None:
+    user_id: uuid.UUID,
+    repertoire: Repertoire,
+) -> None:
     service = AsyncMock()
     service.get.return_value = repertoire
 
@@ -254,7 +255,6 @@ async def test_get_repertoire(
         body = response.json()
 
         assert body['id'] == str(repertoire.id)
-        assert body['user_id'] == str(user_id)
         assert body['revision'] == 1
 
         service.get.assert_awaited_once_with(
@@ -267,8 +267,8 @@ async def test_get_repertoire(
 
 @pytest.mark.asyncio
 async def test_get_repertoire_rejects_invalid_uuid(
-        user_id: uuid.UUID,
-        ) -> None:
+    user_id: uuid.UUID,
+) -> None:
     app.dependency_overrides[
         get_current_user_id
     ] = lambda: user_id
@@ -289,9 +289,9 @@ async def test_get_repertoire_rejects_invalid_uuid(
 
 @pytest.mark.asyncio
 async def test_update_repertoire(
-        user_id: uuid.UUID,
-        repertoire: Repertoire,
-        ) -> None:
+    user_id: uuid.UUID,
+    repertoire: Repertoire,
+) -> None:
     service = AsyncMock()
     service.update.return_value = repertoire
 
@@ -330,9 +330,9 @@ async def test_update_repertoire(
 
 @pytest.mark.asyncio
 async def test_delete_repertoire(
-        user_id: uuid.UUID,
-        repertoire: Repertoire,
-        ) -> None:
+    user_id: uuid.UUID,
+    repertoire: Repertoire,
+) -> None:
     service = AsyncMock()
 
     app.dependency_overrides[

@@ -1,6 +1,7 @@
 import uuid
 
 import chess
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from domains.chess_validator import ChessValidator
@@ -189,14 +190,15 @@ class LineService:
 
     @staticmethod
     def _validate_batch_ids(
-            data: LinePatchRequest,
-            existing_ids: set[uuid.UUID],
-            ) -> None:
-        create_ids = [item.line_id for item in data.create]
+        data: LinePatchRequest,
+        existing_ids: set[uuid.UUID],
+    ) -> None:
         update_ids = [item.line_id for item in data.update]
         delete_ids = data.delete
 
-        if len(create_ids) != len(set(create_ids)):
+        client_keys = [item.client_key for item in data.create]
+
+        if len(client_keys) != len(set(client_keys)):
             raise InvalidLineRelationshipError
 
         if len(update_ids) != len(set(update_ids)):
@@ -205,20 +207,10 @@ class LineService:
         if len(delete_ids) != len(set(delete_ids)):
             raise InvalidLineRelationshipError
 
-        create_set = set(create_ids)
         update_set = set(update_ids)
         delete_set = set(delete_ids)
 
-        if create_set & update_set:
-            raise InvalidLineRelationshipError
-
-        if create_set & delete_set:
-            raise InvalidLineRelationshipError
-
         if update_set & delete_set:
-            raise InvalidLineRelationshipError
-
-        if create_set & existing_ids:
             raise InvalidLineRelationshipError
 
         if not update_set <= existing_ids:
@@ -226,6 +218,7 @@ class LineService:
 
         if not delete_set <= existing_ids:
             raise LineNotFoundError
+
 
     @staticmethod
     def _validate_delete_tree(
@@ -248,56 +241,36 @@ class LineService:
 
     @staticmethod
     def _validate_create_relationships(
-            items: list[LineBatchCreate],
-            existing_lines: dict[uuid.UUID, Line],
-            delete_ids: set[uuid.UUID],
-            ) -> None:
-        create_ids = {item.line_id for item in items}
+        items: list[LineBatchCreate],
+        existing_lines: dict[uuid.UUID, Line],
+        delete_ids: set[uuid.UUID],
+    ) -> None:
+        create_keys = {item.client_key for item in items}
 
         for item in items:
-            if item.parent_id is None:
-                continue
+            if item.parent_id is not None:
+                if item.parent_id in delete_ids:
+                    raise InvalidLineRelationshipError
 
-            if item.parent_id in delete_ids:
-                raise InvalidLineRelationshipError
+                if item.parent_id not in existing_lines:
+                    raise InvalidLineRelationshipError
 
-            if (
-                item.parent_id not in existing_lines
-                and item.parent_id not in create_ids
-            ):
-                raise InvalidLineRelationshipError
+            if item.parent_client_key is not None:
+                if item.parent_client_key not in create_keys:
+                    raise InvalidLineRelationshipError
 
-            if item.parent_id == item.line_id:
-                raise InvalidLineRelationshipError
-
-    @staticmethod
-    def _validate_create_update_conflicts(
-            data: LinePatchRequest,
-            ) -> None:
-        update_move_ids = {
-            item.line_id
-            for item in data.update
-            if item.moves is not None
-        }
-
-        create_parent_ids = {
-            item.parent_id
-            for item in data.create
-            if item.parent_id is not None
-        }
-
-        if update_move_ids & create_parent_ids:
-            raise ParentLineMovesUpdateError
+                if item.parent_client_key == item.client_key:
+                    raise InvalidLineRelationshipError
 
     async def _create_batch_lines(
-            self,
-            repertoire_id: uuid.UUID,
-            repertoire_side: RepertoireSide,
-            items: list[LineBatchCreate],
-            existing_lines: dict[uuid.UUID, Line],
-            ) -> None:
+        self,
+        repertoire_id: uuid.UUID,
+        repertoire_side: RepertoireSide,
+        items: list[LineBatchCreate],
+        existing_lines: dict[uuid.UUID, Line],
+    ) -> None:
         pending = list(items)
-        created_ids: set[uuid.UUID] = set()
+        created_by_key: dict[str, Line] = {}
 
         while pending:
             progress = False
@@ -307,14 +280,15 @@ class LineService:
                 parent: Line | None = None
 
                 if data.parent_id is not None:
-                    if data.parent_id in created_ids:
-                        parent = await self._get_line(
-                            repertoire_id,
-                            data.parent_id,
-                        )
-                    elif data.parent_id in existing_lines:
-                        parent = existing_lines[data.parent_id]
-                    else:
+                    parent = existing_lines.get(data.parent_id)
+
+                    if parent is None:
+                        raise InvalidLineRelationshipError
+
+                elif data.parent_client_key is not None:
+                    parent = created_by_key.get(data.parent_client_key)
+
+                    if parent is None:
                         next_pending.append(data)
                         continue
 
@@ -334,9 +308,9 @@ class LineService:
                         raise RootLineAlreadyExistsError
 
                 line = Line(
-                    id=data.line_id,
+                    id=uuid.uuid4(),
                     repertoire_id=repertoire_id,
-                    parent_id=data.parent_id,
+                    parent_id=parent.id if parent is not None else None,
                     tag=data.tag,
                     moves=data.moves,
                     analytic_version=1,
@@ -350,7 +324,7 @@ class LineService:
                 await self.line_repository.create(line)
 
                 existing_lines[line.id] = line
-                created_ids.add(line.id)
+                created_by_key[data.client_key] = line
                 progress = True
 
             if not progress:
@@ -621,33 +595,58 @@ class LineService:
                 delete_ids,
             )
 
-            self._validate_create_update_conflicts(data)
-
             update_lines = {
                 item.line_id: existing_lines[item.line_id]
                 for item in data.update
             }
 
+            # Validate parent line updates.
             for line in update_lines.values():
                 if line.parent_id is None and line.id in delete_ids:
                     raise RootLineDeletionError
+
+                update_item = next(
+                    (
+                        item
+                        for item in data.update
+                        if item.line_id == line.id
+                    ),
+                    None,
+                )
+
+                if update_item is None or update_item.moves is None:
+                    continue
 
                 has_children = await self.line_repository.has_children(
                     line.id,
                 )
 
-                if (
-                    has_children
-                    and any(
-                        item.line_id == line.id
-                        and item.moves is not None
-                        for item in data.update
+                if not has_children:
+                    continue
+
+                result = await self.session.execute(
+                    select(Line.id).where(
+                        Line.parent_id == line.id,
                     )
-                ):
+                )
+                child_ids = set(result.scalars().all())
+
+                if not child_ids <= delete_ids:
                     raise ParentLineMovesUpdateError
 
+            # Delete old lines first.
+            for line_id in data.delete:
+                line = existing_lines[line_id]
+
+                if line.parent_id is None:
+                    raise RootLineDeletionError
+
+                await self.line_repository.delete(line)
+
+            # Update existing lines.
             for item in data.update:
                 line = update_lines[item.line_id]
+
                 fields = item.model_dump(
                     exclude_unset=True,
                 )
@@ -666,20 +665,13 @@ class LineService:
                     line.moves = fields['moves']
                     line.analytic_version += 1
 
+            # Create new lines.
             await self._create_batch_lines(
                 repertoire_id,
                 repertoire.side,
                 data.create,
                 existing_lines,
             )
-
-            for line_id in data.delete:
-                line = existing_lines[line_id]
-
-                if line.parent_id is None:
-                    raise RootLineDeletionError
-
-                await self.line_repository.delete(line)
 
             repertoire.revision += 1
 

@@ -1,0 +1,35 @@
+.legal-page {
+  width: min(100% - 32px, 800px);
+  margin: 0 auto;
+  padding: 32px 0 64px;
+  color: #e5e7eb;
+  line-height: 1.7;
+}
+
+.legal-page h1 {
+  margin: 24px 0 8px;
+  line-height: 1.2;
+}
+
+.legal-page h2 {
+  margin-top: 28px;
+  font-size: 1.2rem;
+}
+
+.legal-page p,
+.legal-page li {
+  color: #d1d5db;
+}
+
+.legal-page a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+
+.legal-page a:hover {
+  color: var(--accent-hover);
+}
+
+.legal-page li {
+  margin-bottom: 8px;
+}

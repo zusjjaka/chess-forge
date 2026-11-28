@@ -55,9 +55,9 @@ class TestLineCreate:
         ],
     )
     def test_valid_uci_moves(
-            self,
-            move: str,
-            ) -> None:
+        self,
+        move: str,
+    ) -> None:
         data = LineCreate(
             moves=[move],
         )
@@ -79,9 +79,9 @@ class TestLineCreate:
         ],
     )
     def test_invalid_uci_moves(
-            self,
-            move: str,
-            ) -> None:
+        self,
+        move: str,
+    ) -> None:
         with pytest.raises(ValidationError):
             LineCreate(
                 moves=[move],
@@ -100,6 +100,7 @@ class TestLineCreate:
             moves=['e2e4'],
         )
 
+        assert data.tag is not None
         assert len(data.tag) == 100
 
     def test_tag_cannot_exceed_max_length(self) -> None:
@@ -162,39 +163,83 @@ class TestLineUpdate:
 
 class TestLineBatchCreate:
     def test_valid_data(self) -> None:
-        line_id = uuid.uuid4()
         parent_id = uuid.uuid4()
 
         data = LineBatchCreate(
-            line_id=line_id,
+            client_key='line-1',
             parent_id=parent_id,
             tag='Sicilian',
             moves=['e7e5', 'g1f3'],
         )
 
-        assert data.line_id == line_id
+        assert data.client_key == 'line-1'
         assert data.parent_id == parent_id
+        assert data.parent_client_key is None
         assert data.tag == 'Sicilian'
         assert data.moves == ['e7e5', 'g1f3']
 
     def test_parent_id_is_optional(self) -> None:
         data = LineBatchCreate(
-            line_id=uuid.uuid4(),
+            client_key='line-1',
             moves=['e2e4'],
         )
 
         assert data.parent_id is None
+        assert data.parent_client_key is None
 
-    def test_line_id_is_required(self) -> None:
+    def test_parent_client_key_is_supported(self) -> None:
+        data = LineBatchCreate(
+            client_key='line-2',
+            parent_client_key='line-1',
+            moves=['e7e5', 'g1f3'],
+        )
+
+        assert data.client_key == 'line-2'
+        assert data.parent_client_key == 'line-1'
+        assert data.parent_id is None
+
+    def test_client_key_is_required(self) -> None:
         with pytest.raises(ValidationError):
             LineBatchCreate(
+                client_key='',
                 moves=['e2e4'],
+            )
+
+    def test_client_key_cannot_be_empty(self) -> None:
+        with pytest.raises(ValidationError):
+            LineBatchCreate(
+                client_key='',
+                moves=['e2e4'],
+            )
+
+    def test_client_key_max_length(self) -> None:
+        data = LineBatchCreate(
+            client_key='a' * 100,
+            moves=['e2e4'],
+        )
+
+        assert len(data.client_key) == 100
+
+    def test_client_key_cannot_exceed_max_length(self) -> None:
+        with pytest.raises(ValidationError):
+            LineBatchCreate(
+                client_key='a' * 101,
+                moves=['e2e4'],
+            )
+
+    def test_parent_references_cannot_be_combined(self) -> None:
+        with pytest.raises(ValidationError):
+            LineBatchCreate(
+                client_key='line-2',
+                parent_id=uuid.uuid4(),
+                parent_client_key='line-1',
+                moves=['e7e5', 'g1f3'],
             )
 
     def test_moves_cannot_be_empty(self) -> None:
         with pytest.raises(ValidationError):
             LineBatchCreate(
-                line_id=uuid.uuid4(),
+                client_key='line-1',
                 moves=[],
             )
 
@@ -253,7 +298,7 @@ class TestLinePatchRequest:
             revision=4,
             create=[
                 LineBatchCreate(
-                    line_id=uuid.uuid4(),
+                    client_key='line-1',
                     parent_id=uuid.uuid4(),
                     moves=['e7e5', 'g1f3'],
                 ),
@@ -291,7 +336,6 @@ class TestLinePatchRequest:
         assert data.delete == [line_id]
 
     def test_all_operations_can_be_combined(self) -> None:
-        create_id = uuid.uuid4()
         update_id = uuid.uuid4()
         delete_id = uuid.uuid4()
 
@@ -299,7 +343,7 @@ class TestLinePatchRequest:
             revision=4,
             create=[
                 LineBatchCreate(
-                    line_id=create_id,
+                    client_key='new-line',
                     moves=['e7e5', 'g1f3'],
                 ),
             ],
@@ -315,6 +359,40 @@ class TestLinePatchRequest:
         assert len(data.create) == 1
         assert len(data.update) == 1
         assert data.delete == [delete_id]
+
+    def test_duplicate_client_keys_are_invalid(self) -> None:
+        with pytest.raises(ValidationError):
+            LinePatchRequest(
+                revision=4,
+                create=[
+                    LineBatchCreate(
+                        client_key='line-1',
+                        moves=['e7e5', 'g1f3'],
+                    ),
+                    LineBatchCreate(
+                        client_key='line-1',
+                        moves=['c7c5', 'g1f3'],
+                    ),
+                ],
+            )
+
+    def test_unique_client_keys_are_valid(self) -> None:
+        data = LinePatchRequest(
+            revision=4,
+            create=[
+                LineBatchCreate(
+                    client_key='line-1',
+                    moves=['e7e5', 'g1f3'],
+                ),
+                LineBatchCreate(
+                    client_key='line-2',
+                    parent_client_key='line-1',
+                    moves=['c7c5', 'g1f3'],
+                ),
+            ],
+        )
+
+        assert len(data.create) == 2
 
     def test_revision_must_be_positive(self) -> None:
         with pytest.raises(ValidationError):
@@ -357,9 +435,7 @@ class TestLinePatchResponse:
 
     def test_revision_must_be_integer(self) -> None:
         with pytest.raises(ValidationError):
-            LinePatchResponse(
-                revision='invalid',
-            )
+            LinePatchResponse.model_validate({'revision': 'error'})
 
 
 class TestLineResponse:

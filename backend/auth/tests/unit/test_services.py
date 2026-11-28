@@ -1783,3 +1783,121 @@ async def test_update_user_user_not_found(
     update_user.assert_not_awaited()
 
     service.session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_delete_account(
+    service: AuthService,
+    user: User,
+) -> None:
+    password = 'TestPassword123'
+
+    with (
+        patch.object(
+            service.users,
+            'get_by_id',
+            new_callable=AsyncMock,
+            return_value=user,
+        ) as get_user,
+        patch(
+            'services.auth.verify_password',
+            return_value=True,
+        ) as verify_password,
+        patch.object(
+            service.users,
+            'delete',
+            new_callable=AsyncMock,
+        ) as delete_user,
+    ):
+        await service.delete_account(
+            user_id=user.id,
+            password=password,
+        )
+
+    get_user.assert_awaited_once_with(user.id)
+
+    verify_password.assert_called_once_with(
+        password,
+        user.password_hash,
+    )
+
+    delete_user.assert_awaited_once_with(user)
+
+    service.session.commit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_delete_account_invalid_password(
+    service: AuthService,
+    user: User,
+) -> None:
+    password = 'WrongPassword123'
+
+    with (
+        patch.object(
+            service.users,
+            'get_by_id',
+            new_callable=AsyncMock,
+            return_value=user,
+        ) as get_user,
+        patch(
+            'services.auth.verify_password',
+            return_value=False,
+        ) as verify_password,
+        patch.object(
+            service.users,
+            'delete',
+            new_callable=AsyncMock,
+        ) as delete_user,
+        pytest.raises(PasswordInvalidError),
+    ):
+        await service.delete_account(
+            user_id=user.id,
+            password=password,
+        )
+
+    get_user.assert_awaited_once_with(user.id)
+
+    verify_password.assert_called_once_with(
+        password,
+        user.password_hash,
+    )
+
+    delete_user.assert_not_awaited()
+
+    service.session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_delete_account_user_not_found(
+    service: AuthService,
+) -> None:
+    user_id = uuid4()
+
+    with (
+        patch.object(
+            service.users,
+            'get_by_id',
+            new_callable=AsyncMock,
+            return_value=None,
+        ) as get_user,
+        patch(
+            'services.auth.verify_password',
+        ) as verify_password,
+        patch.object(
+            service.users,
+            'delete',
+            new_callable=AsyncMock,
+        ) as delete_user,
+        pytest.raises(InvalidAccessTokenError),
+    ):
+        await service.delete_account(
+            user_id=user_id,
+            password='TestPassword123',
+        )
+
+    get_user.assert_awaited_once_with(user_id)
+
+    verify_password.assert_not_called()
+    delete_user.assert_not_awaited()
+    service.session.commit.assert_not_awaited()

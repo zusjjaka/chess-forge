@@ -1,0 +1,160 @@
+
+.verify-email {
+  min-height: calc(100vh - 160px);
+  display: grid;
+  place-items: center;
+  padding: 64px var(--page-padding);
+  background:
+    radial-gradient(
+      ellipse at 50% 35%,
+      rgb(201 91 91 / 7%),
+      transparent 55%
+    ),
+    var(--bg);
+}
+
+.verify-email__card {
+  width: min(100%, 440px);
+  padding: 40px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  box-shadow: 0 24px 80px rgb(0 0 0 / 20%);
+  animation: verify-email-enter 350ms ease both;
+}
+
+.verify-email__eyebrow {
+  display: block;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-align: center;
+}
+
+.verify-email__icon {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  margin: 28px auto 24px;
+  border: 1px solid rgb(201 91 91 / 25%);
+  border-radius: 16px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 27px;
+  font-weight: 500;
+}
+
+.verify-email__title {
+  margin: 0;
+  font-size: clamp(25px, 5vw, 32px);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.verify-email__description {
+  margin: 16px 0 30px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.8;
+  text-align: center;
+}
+
+.verify-email__form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.verify-email__label {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.verify-email__input {
+  width: 100%;
+  height: 62px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  outline: none;
+  background: var(--bg-secondary);
+  color: var(--text);
+  font-size: 27px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.45em;
+  text-align: center;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.verify-email__input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.55;
+}
+
+.verify-email__input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(201 91 91 / 12%);
+}
+
+.verify-email__input[aria-invalid='true'] {
+  border-color: var(--accent);
+}
+
+.verify-email__input:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.verify-email__error {
+  margin: 2px 0;
+  color: var(--accent-hover);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.verify-email__submit {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.verify-email__submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+@keyframes verify-email-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 480px) {
+  .verify-email {
+    min-height: calc(100vh - 120px);
+    padding-block: 40px;
+  }
+
+  .verify-email__card {
+    padding: 28px 22px;
+  }
+
+  .verify-email__input {
+    height: 58px;
+    font-size: 24px;
+    letter-spacing: 0.35em;
+  }
+}

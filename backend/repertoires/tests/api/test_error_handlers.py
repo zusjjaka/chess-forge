@@ -1,3 +1,4 @@
+
 import uuid
 from unittest.mock import AsyncMock
 
@@ -30,34 +31,34 @@ from main import app
         (
             RepertoireNotFoundError(),
             404,
-            'Repertoire not found',
+            'Репертуар не найден',
         ),
         (
             LineNotFoundError(),
             404,
-            'Line not found',
+            'Вариант дебюта не найден',
         ),
         (
             RootLineDeletionError(),
             400,
-            'Root line cannot be deleted',
+            'Нельзя удалить корневой вариант дебюта',
         ),
         (
             RepertoireRevisionConflictError(),
             409,
-            'Repertoire revision conflict',
+            'Конфликт версий репертуара',
         ),
     ],
 )
 async def test_api_exception_handler(
-        exception: Exception,
-        status_code: int,
-        detail: str,
-        ) -> None:
+    exception: Exception,
+    status_code: int,
+    detail: str,
+) -> None:
     async def raise_exception(
-            *args: object,
-            **kwargs: object,
-            ) -> object:
+        *args: object,
+        **kwargs: object,
+    ) -> object:
         raise exception
 
     service = AsyncMock()
@@ -84,6 +85,8 @@ async def test_api_exception_handler(
         assert response.json() == {
             'detail': detail,
         }
+
+        service.get.assert_awaited_once()
     finally:
         app.dependency_overrides.clear()
 
@@ -112,8 +115,10 @@ async def test_database_error_handler() -> None:
 
         assert response.status_code == 500
         assert response.json() == {
-            'detail': 'Internal server error',
+            'detail': 'Внутренняя ошибка сервера',
         }
+
+        service.get.assert_awaited_once()
     finally:
         app.dependency_overrides.clear()
 
@@ -142,7 +147,9 @@ async def test_database_connection_error_handler() -> None:
 
         assert response.status_code == 503
         assert response.json() == {
-            'detail': 'Database unavailable',
+            'detail': 'База данных временно недоступна',
         }
+
+        service.get.assert_awaited_once()
     finally:
         app.dependency_overrides.clear()
